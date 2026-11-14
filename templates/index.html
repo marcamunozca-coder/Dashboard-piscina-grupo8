@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mantenedor de Piscinas · Grupo 8</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f33;--line:#263650;--muted:#9fb0c7;--cyan:#43d9e6;--green:#61d69a;--orange:#ffbd69}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172b46,var(--bg) 55%);font:16px system-ui,Segoe UI,sans-serif;color:#edf5ff}
+main{max-width:1100px;margin:auto;padding:28px 18px 50px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(23px,4vw,34px);margin:0}.sub{color:var(--muted);margin-top:5px}.status{border:1px solid var(--line);border-radius:999px;padding:8px 13px;color:var(--orange);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin:25px 0}
+.card,.chartbox{background:linear-gradient(145deg,#172740,#111c2e);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 35px #0003}
+.label{color:var(--muted);font-size:14px}.value{font-size:clamp(38px,7vw,56px);font-weight:750;letter-spacing:-2px;margin:7px 0}.unit{font-size:18px;color:var(--muted);letter-spacing:0}.foot{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.chartbox h2{font-size:17px;margin:0 0 15px}.chartwrap{height:270px}
+.meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:7px}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div><h1>Mantenedor de Piscinas</h1><div class="sub">GRUPO 8 · Ingeniería Eléctrica y Automatización · DUOC UC</div></div>
+    <div class="status" id="connection">ESPERANDO DATOS</div>
+  </div>
+  <section class="cards">
+    <article class="card"><div class="label">pH del agua</div><div class="value" id="ph">—</div><div class="foot">Última lectura recibida</div></article>
+    <article class="card"><div class="label">Turbiedad</div><div class="value" id="turb">—<span class="unit"> %</span></div><div class="foot">Porcentaje calculado por el ESP32</div></article>
+  </section>
+  <section class="grid">
+    <article class="chartbox"><h2>Historial de pH</h2><div class="chartwrap"><canvas id="phChart"></canvas></div></article>
+    <article class="chartbox"><h2>Historial de turbiedad</h2><div class="chartwrap"><canvas id="turbChart"></canvas></div></article>
+  </section>
+  <div class="meta">
+    <span><i class="dot"></i><span id="last">Sin lecturas todavía</span></span>
+    <span>Actualización del dashboard: cada 5 segundos</span>
+    <span>Retención: últimas 2.000 muestras</span>
+  </div>
+</main>
+<script>
+const common={responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{color:'#9fb0c7',maxTicksLimit:7},grid:{color:'#263650'}},y:{ticks:{color:'#9fb0c7'},grid:{color:'#263650'}}},plugins:{legend:{display:false}}};
+const phChart=new Chart(document.getElementById('phChart'),{type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#43d9e6',backgroundColor:'#43d9e622',fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{...common,scales:{...common.scales,y:{...common.scales.y,min:0,max:14}}}});
+const turbChart=new Chart(document.getElementById('turbChart'),{type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#61d69a',backgroundColor:'#61d69a22',fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{...common,scales:{...common.scales,y:{...common.scales.y,min:0,max:100}}}});
+function fmtTime(s){if(!s)return 'Sin lecturas todavía';return new Date(s).toLocaleString('es-CL');}
+async function refresh(){
+  try{
+    const [latestRes,historyRes]=await Promise.all([fetch('/api/latest',{cache:'no-store'}),fetch('/api/history?limit=120',{cache:'no-store'})]);
+    if(!latestRes.ok||!historyRes.ok)throw new Error('HTTP');
+    const latest=await latestRes.json(), rows=await historyRes.json();
+    if(latest.timestamp){
+      document.getElementById('ph').textContent=Number(latest.ph).toFixed(2);
+      document.getElementById('turb').innerHTML=Number(latest.turbidity).toFixed(1)+'<span class="unit"> %</span>';
+      document.getElementById('last').textContent='Última muestra: '+fmtTime(latest.timestamp);
+      document.getElementById('connection').textContent='ESP32 · DATOS RECIBIDOS';
+      document.getElementById('connection').style.color='#61d69a';
+    }else{
+      document.getElementById('connection').textContent='ESPERANDO PRIMERA MUESTRA';
+    }
+    const labels=rows.map(r=>new Date(r.timestamp).toLocaleTimeString('es-CL'));
+    phChart.data.labels=labels;phChart.data.datasets[0].data=rows.map(r=>r.ph);phChart.update();
+    turbChart.data.labels=labels;turbChart.data.datasets[0].data=rows.map(r=>r.turbidity);turbChart.update();
+  }catch(e){document.getElementById('connection').textContent='SIN CONEXIÓN AL SERVIDOR';document.getElementById('connection').style.color='#ffbd69';}
+}
+refresh();setInterval(refresh,5000);
+</script>
+</body></html>

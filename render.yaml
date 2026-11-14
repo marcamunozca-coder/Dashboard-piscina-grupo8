@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: mantenedor-piscina-grupo8
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: API_TOKEN
+        generateValue: true
