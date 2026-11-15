@@ -28,6 +28,12 @@ h1{font-size:clamp(23px,4vw,34px);margin:0}.sub{color:var(--muted);margin-top:5p
   <section class="cards">
     <article class="card"><div class="label">pH del agua</div><div class="value" id="ph">—</div><div class="foot">Última lectura recibida</div></article>
     <article class="card"><div class="label">Turbiedad</div><div class="value" id="turb">—<span class="unit"> %</span></div><div class="foot">Porcentaje calculado por el ESP32</div></article>
+    <article class="card"><div class="label">Producto sube pH consumido</div><div class="value" id="subeMl">0<span class="unit"> ml</span></div><div class="foot">Total acumulado administrado</div></article>
+    <article class="card"><div class="label">Shots de sube pH</div><div class="value" id="subeShots">0</div><div class="foot">Inyecciones administradas</div></article>
+    <article class="card"><div class="label">Producto baja pH consumido</div><div class="value" id="bajaMl">0<span class="unit"> ml</span></div><div class="foot">Total acumulado administrado</div></article>
+    <article class="card"><div class="label">Shots de baja pH</div><div class="value" id="bajaShots">0</div><div class="foot">Inyecciones administradas</div></article>
+    <article class="card"><div class="label">Producto sube pH restante</div><div class="value" id="subeRestante">500<span class="unit"> ml</span></div><div class="foot">Nivel estimado del depósito</div></article>
+    <article class="card"><div class="label">Producto baja pH restante</div><div class="value" id="bajaRestante">500<span class="unit"> ml</span></div><div class="foot">Nivel estimado del depósito</div></article>
   </section>
   <section class="grid">
     <article class="chartbox"><h2>Historial de pH</h2><div class="chartwrap"><canvas id="phChart"></canvas></div></article>
@@ -52,6 +58,12 @@ async function refresh(){
     if(latest.timestamp){
       document.getElementById('ph').textContent=Number(latest.ph).toFixed(2);
       document.getElementById('turb').innerHTML=Number(latest.turbidity).toFixed(1)+'<span class="unit"> %</span>';
+      document.getElementById('subeMl').innerHTML=Number(latest.total_sube_ml ?? 0).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('bajaMl').innerHTML=Number(latest.total_baja_ml ?? 0).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('subeShots').textContent=Number(latest.shots_sube ?? 0);
+      document.getElementById('bajaShots').textContent=Number(latest.shots_baja ?? 0);
+      document.getElementById('subeRestante').innerHTML=Number(latest.tanque_sube_ml ?? 500).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('bajaRestante').innerHTML=Number(latest.tanque_baja_ml ?? 500).toFixed(1)+'<span class="unit"> ml</span>';
       document.getElementById('last').textContent='Última muestra: '+fmtTime(latest.timestamp);
       document.getElementById('connection').textContent='ESP32 · DATOS RECIBIDOS';
       document.getElementById('connection').style.color='#61d69a';
