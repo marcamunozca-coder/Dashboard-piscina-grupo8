@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mantenedor de Piscinas · Grupo 8</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f33;--line:#263650;--muted:#9fb0c7;--cyan:#43d9e6;--green:#61d69a;--orange:#ffbd69}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172b46,var(--bg) 55%);font:16px system-ui,Segoe UI,sans-serif;color:#edf5ff}
+main{max-width:1100px;margin:auto;padding:28px 18px 50px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(23px,4vw,34px);margin:0}.sub{color:var(--muted);margin-top:5px}.status{border:1px solid var(--line);border-radius:999px;padding:8px 13px;color:var(--orange);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin:25px 0}
+.card,.chartbox{background:linear-gradient(145deg,#172740,#111c2e);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 35px #0003}
+.label{color:var(--muted);font-size:14px}.value{font-size:clamp(38px,7vw,56px);font-weight:750;letter-spacing:-2px;margin:7px 0}.unit{font-size:18px;color:var(--muted);letter-spacing:0}.foot{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.chartbox h2{font-size:17px;margin:0 0 15px}.chartwrap{height:270px}
+.meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:7px}
+#control{margin-bottom:15px}.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn,#pwd{font:inherit;border-radius:12px;border:1px solid var(--line);padding:13px 16px;color:#edf5ff;background:#0e1829}
+.btn{cursor:pointer;background:#1a3150;border-color:var(--cyan);flex:1 1 160px}.btn:disabled{opacity:.45;cursor:not-allowed}
+#pwd{flex:1 1 160px;min-width:0}.link{color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div><h1>Mantenedor de Piscinas</h1><div class="sub">GRUPO 8 · Ingeniería Eléctrica y Automatización · DUOC UC</div></div>
+    <div class="status" id="connection">ESPERANDO DATOS</div>
+  </div>
+  <section class="cards">
+    <article class="card"><div class="label">pH del agua</div><div class="value" id="ph">—</div><div class="foot">Última lectura recibida</div></article>
+    <article class="card"><div class="label">Turbiedad</div><div class="value" id="turb">—<span class="unit"> %</span></div><div class="foot">Porcentaje calculado por el ESP32</div></article>
+    <article class="card"><div class="label">Producto sube pH consumido</div><div class="value" id="subeMl">0<span class="unit"> ml</span></div><div class="foot">Total acumulado administrado</div></article>
+    <article class="card"><div class="label">Shots de sube pH</div><div class="value" id="subeShots">0</div><div class="foot">Inyecciones administradas</div></article>
+    <article class="card"><div class="label">Producto baja pH consumido</div><div class="value" id="bajaMl">0<span class="unit"> ml</span></div><div class="foot">Total acumulado administrado</div></article>
+    <article class="card"><div class="label">Shots de baja pH</div><div class="value" id="bajaShots">0</div><div class="foot">Inyecciones administradas</div></article>
+    <article class="card"><div class="label">Producto sube pH restante</div><div class="value" id="subeRestante">500<span class="unit"> ml</span></div><div class="foot">Nivel estimado del depósito</div></article>
+    <article class="card"><div class="label">Producto baja pH restante</div><div class="value" id="bajaRestante">500<span class="unit"> ml</span></div><div class="foot">Nivel estimado del depósito</div></article>
+  </section>
+  <section class="chartbox" id="control" style="display:none">
+    <h2>Control de bombas</h2>
+    <div id="loginBox" style="display:none">
+      <div class="foot" style="margin-bottom:10px">Ingresa la clave para controlar las bombas.</div>
+      <div class="row"><input id="pwd" type="password" placeholder="Clave" autocomplete="current-password"><button class="btn" id="btnLogin">Entrar</button></div>
+      <div class="foot" id="loginMsg" style="margin-top:10px"></div>
+    </div>
+    <div id="ctlBox" style="display:none">
+      <div class="row">
+        <button class="btn" data-action="dose_baja">Inyectar baja pH (1 shot)</button>
+        <button class="btn" data-action="dose_sube">Inyectar sube pH (1 shot)</button>
+      </div>
+      <div class="foot" id="ctlMsg" style="margin-top:12px">Sin órdenes recientes.</div>
+      <div class="foot" style="margin-top:8px">La orden llega al equipo en hasta 5 s. Si esta ocupado, queda en espera hasta que pueda ejecutar la dosificacion. <span class="link" id="btnLogout">Cerrar sesión</span></div>
+    </div>
+  </section>
+  <section class="grid">
+    <article class="chartbox"><h2>Historial de pH</h2><div class="chartwrap"><canvas id="phChart"></canvas></div></article>
+    <article class="chartbox"><h2>Historial de turbiedad</h2><div class="chartwrap"><canvas id="turbChart"></canvas></div></article>
+  </section>
+  <div class="meta">
+    <span><i class="dot"></i><span id="last">Sin lecturas todavía</span></span>
+    <span>Actualización del dashboard: cada 5 segundos</span>
+    <span>Retención: últimas 2.000 muestras</span>
+  </div>
+</main>
+<script>
+const common={responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{color:'#9fb0c7',maxTicksLimit:7},grid:{color:'#263650'}},y:{ticks:{color:'#9fb0c7'},grid:{color:'#263650'}}},plugins:{legend:{display:false}}};
+const phChart=new Chart(document.getElementById('phChart'),{type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#43d9e6',backgroundColor:'#43d9e622',fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{...common,scales:{...common.scales,y:{...common.scales.y,min:0,max:14}}}});
+const turbChart=new Chart(document.getElementById('turbChart'),{type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#61d69a',backgroundColor:'#61d69a22',fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{...common,scales:{...common.scales,y:{...common.scales.y,min:0,max:100}}}});
+function fmtTime(s){if(!s)return 'Sin lecturas todavía';return new Date(s).toLocaleString('es-CL');}
+async function refresh(){
+  try{
+    const [latestRes,historyRes]=await Promise.all([fetch('/api/latest',{cache:'no-store'}),fetch('/api/history?limit=120',{cache:'no-store'})]);
+    if(!latestRes.ok||!historyRes.ok)throw new Error('HTTP');
+    const latest=await latestRes.json(), rows=await historyRes.json();
+    if(latest.timestamp){
+      document.getElementById('ph').textContent=Number(latest.ph).toFixed(2);
+      document.getElementById('turb').innerHTML=Number(latest.turbidity).toFixed(1)+'<span class="unit"> %</span>';
+      document.getElementById('subeMl').innerHTML=Number(latest.total_sube_ml ?? 0).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('bajaMl').innerHTML=Number(latest.total_baja_ml ?? 0).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('subeShots').textContent=Number(latest.shots_sube ?? 0);
+      document.getElementById('bajaShots').textContent=Number(latest.shots_baja ?? 0);
+      document.getElementById('subeRestante').innerHTML=Number(latest.tanque_sube_ml ?? 500).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('bajaRestante').innerHTML=Number(latest.tanque_baja_ml ?? 500).toFixed(1)+'<span class="unit"> ml</span>';
+      document.getElementById('last').textContent='Última muestra: '+fmtTime(latest.timestamp);
+      document.getElementById('connection').textContent='ESP32 · DATOS RECIBIDOS';
+      document.getElementById('connection').style.color='#61d69a';
+    }else{
+      document.getElementById('connection').textContent='ESPERANDO PRIMERA MUESTRA';
+    }
+    const labels=rows.map(r=>new Date(r.timestamp).toLocaleTimeString('es-CL'));
+    phChart.data.labels=labels;phChart.data.datasets[0].data=rows.map(r=>r.ph);phChart.update();
+    turbChart.data.labels=labels;turbChart.data.datasets[0].data=rows.map(r=>r.turbidity);turbChart.update();
+  }catch(e){document.getElementById('connection').textContent='SIN CONEXIÓN AL SERVIDOR';document.getElementById('connection').style.color='#ffbd69';}
+}
+refresh();setInterval(refresh,5000);
+
+// ---------- Control de bombas (solo aparece si el servidor lo habilita) ----------
+const $=id=>document.getElementById(id);
+const ACCIONES={dose_baja:'Inyectar baja pH',dose_sube:'Inyectar sube pH'};
+const RESULTADOS={ok:'ejecutada por el equipo',sin_producto:'no ejecutada: depósito sin producto',desconocido:'no ejecutada: orden desconocida'};
+let authed=false;
+async function api(path,body){
+  const opt=body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  const r=await fetch(path,opt);let j={};try{j=await r.json();}catch(e){}
+  return {ok:r.ok,status:r.status,data:j};
+}
+function setAuth(v){
+  authed=v;$('loginBox').style.display=v?'none':'';$('ctlBox').style.display=v?'':'none';
+  if(v)refreshControl();
+}
+async function initControl(){
+  try{
+    const r=await api('/api/session');
+    if(!r.ok||!r.data.control_enabled)return;
+    $('control').style.display='';setAuth(!!r.data.auth);
+  }catch(e){}
+}
+async function refreshControl(){
+  if(!authed)return;
+  try{
+    const r=await api('/api/control/last');
+    if(r.status===401){setAuth(false);return;}
+    const d=r.data;let msg='Sin órdenes recientes.',busy=false;
+    if(d.id){
+      const a=ACCIONES[d.action]||d.action;
+      if(d.status==='pending'){msg=a+': esperando al equipo…';busy=true;}
+      else if(d.status==='delivered'){
+        if(d.age>40)msg=a+': enviada, pero el equipo no confirmó.';
+        else{msg=a+': enviada al equipo, esperando confirmación…';busy=true;}
+      }
+      else if(d.status==='expired')msg=a+': no llegó, el ESP32 no se conectó a tiempo.';
+      else msg=a+': '+(RESULTADOS[d.result]||d.result);
+    }
+    $('ctlMsg').textContent=msg;
+    document.querySelectorAll('#ctlBox [data-action]').forEach(b=>b.disabled=busy);
+  }catch(e){}
+}
+$('btnLogin').onclick=async()=>{
+  const r=await api('/api/login',{password:$('pwd').value});
+  $('pwd').value='';
+  if(r.ok)setAuth(true);
+  else $('loginMsg').textContent=r.status===429?'Demasiados intentos. Espera unos minutos.':'Clave incorrecta.';
+};
+$('btnLogout').onclick=async()=>{await api('/api/logout',{});setAuth(false);};
+document.querySelectorAll('#ctlBox [data-action]').forEach(b=>b.onclick=async()=>{
+  const a=b.dataset.action;
+  if(!confirm('¿Confirmas: '+ACCIONES[a]+'?'))return;
+  b.disabled=true;
+  const r=await api('/api/control',{action:a});
+  if(r.status===409)$('ctlMsg').textContent='Ya hay una orden en curso. Espera a que termine.';
+  else if(r.status===401)setAuth(false);
+  else if(!r.ok)$('ctlMsg').textContent='No se pudo enviar la orden.';
+  refreshControl();
+});
+initControl();setInterval(refreshControl,3000);
+</script>
+</body></html>

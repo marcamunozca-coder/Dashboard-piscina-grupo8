@@ -18,7 +18,7 @@ MAX_POINTS = int(os.environ.get("MAX_POINTS", "2000"))
 DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
 SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 COMMAND_TTL = 20  # segundos que una orden puede esperar al ESP32 antes de caducar
-ALLOWED_ACTIONS = {"dose_sube", "dose_baja", "recirc"}
+ALLOWED_ACTIONS = {"dose_sube", "dose_baja"}
 _login_fails = []
 
 app = Flask(__name__)
@@ -235,7 +235,7 @@ def send_control():
             "UPDATE commands SET status='expired' WHERE status='pending' AND created < ?",
             (now - COMMAND_TTL,)
         )
-        if conn.execute("SELECT 1 FROM commands WHERE status='pending'").fetchone():
+        if conn.execute("SELECT 1 FROM commands WHERE status IN ('pending','delivered')").fetchone():
             return jsonify({"ok": False, "error": "command_pending"}), 409
         cur = conn.execute("INSERT INTO commands(action, created) VALUES (?, ?)", (action, now))
         conn.commit()
