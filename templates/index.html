@@ -50,10 +50,9 @@ h1{font-size:clamp(23px,4vw,34px);margin:0}.sub{color:var(--muted);margin-top:5p
       <div class="row">
         <button class="btn" data-action="dose_baja">Inyectar baja pH (1 shot)</button>
         <button class="btn" data-action="dose_sube">Inyectar sube pH (1 shot)</button>
-        <button class="btn" data-action="recirc">Recircular 2 min</button>
       </div>
       <div class="foot" id="ctlMsg" style="margin-top:12px">Sin órdenes recientes.</div>
-      <div class="foot" style="margin-top:8px">La orden llega al equipo en hasta 5 s. <span class="link" id="btnLogout">Cerrar sesión</span></div>
+      <div class="foot" style="margin-top:8px">La orden llega al equipo en hasta 5 s. Si esta ocupado, queda en espera hasta que pueda ejecutar la dosificacion. <span class="link" id="btnLogout">Cerrar sesión</span></div>
     </div>
   </section>
   <section class="grid">
@@ -100,8 +99,8 @@ refresh();setInterval(refresh,5000);
 
 // ---------- Control de bombas (solo aparece si el servidor lo habilita) ----------
 const $=id=>document.getElementById(id);
-const ACCIONES={dose_baja:'Inyectar baja pH',dose_sube:'Inyectar sube pH',recirc:'Recircular 2 min'};
-const RESULTADOS={ok:'ejecutada por el equipo',bloqueado:'no ejecutada: equipo ocupado o en espera de 3 min entre inyecciones',sin_producto:'no ejecutada: depósito sin producto',menu_abierto:'no ejecutada: menú del teclado abierto',equipo_ocupado:'no ejecutada: equipo ocupado',desconocido:'no ejecutada: orden desconocida'};
+const ACCIONES={dose_baja:'Inyectar baja pH',dose_sube:'Inyectar sube pH'};
+const RESULTADOS={ok:'ejecutada por el equipo',sin_producto:'no ejecutada: depósito sin producto',desconocido:'no ejecutada: orden desconocida'};
 let authed=false;
 async function api(path,body){
   const opt=body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
